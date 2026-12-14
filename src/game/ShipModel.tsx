@@ -48,13 +48,14 @@ interface Props {
   blueprint: Blueprint;
   color: string;
   throttle?: () => number;
+  centered?: boolean;
 }
 
-export function ShipModel({ blueprint, color, throttle }: Props) {
+export function ShipModel({ blueprint, color, throttle, centered = true }: Props) {
   const flames = useRef<THREE.Mesh[]>([]);
   const { meshes } = useMemo(() => {
     const stats = computeStats(blueprint);
-    const com = stats.centerOfMass;
+    const com = centered ? stats.centerOfMass : { x: 0, y: 0, z: 0 };
     const m = {
       hull: metal(color),
       dark: metal('#3a4458'),
@@ -87,7 +88,7 @@ export function ShipModel({ blueprint, color, throttle }: Props) {
       }
     }
     return { meshes: list };
-  }, [blueprint, color]);
+  }, [blueprint, color, centered]);
 
   useFrame(() => {
     const k = throttle ? throttle() : 0;
