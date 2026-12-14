@@ -1,5 +1,6 @@
 import { realmStatus } from '@/server/realm-status';
+import { route } from '@/server/route';
 
 export const dynamic = 'force-dynamic';
 
-export const GET = () => Response.json(realmStatus());
+export const GET = route({}, () => Response.json(realmStatus()));

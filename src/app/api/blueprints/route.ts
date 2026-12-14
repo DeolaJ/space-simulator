@@ -1,20 +1,18 @@
+import { blueprintSchema } from '@/sim/blueprint';
 import { listBlueprints, saveBlueprint, withStats } from '@/server/blueprints';
+import { fail, pilotRoute, route } from '@/server/route';
 
 export const dynamic = 'force-dynamic';
 
-export const GET = async () => Response.json((await listBlueprints()).map(withStats));
+// GET /api/blueprints?pilot=<id> lists one pilot's ships
+export const GET = route({}, async ({ req }) => {
+  const pilot = new URL(req.url).searchParams.get('pilot');
+  const all = await listBlueprints();
+  return Response.json((pilot ? all.filter(b => b.pilotId === pilot) : all).map(withStats));
+});
 
-export const POST = async (req: Request) => {
-  let body: { name?: unknown; parts?: unknown; author?: unknown };
-  try {
-    body = await req.json();
-  } catch {
-    return Response.json({ errors: ['The body must be JSON'] }, { status: 400 });
-  }
-  const result = await saveBlueprint(
-    { name: body.name, parts: body.parts },
-    typeof body.author === 'string' ? body.author : undefined,
-  );
-  if (!result.ok) return Response.json({ errors: result.errors }, { status: 422 });
+export const POST = pilotRoute({ body: blueprintSchema }, async ({ pilot, body }) => {
+  const result = await saveBlueprint(body, pilot);
+  if (!result.ok) return fail(result.status, ...result.errors);
   return Response.json(withStats(result.blueprint), { status: 201 });
-};
+});

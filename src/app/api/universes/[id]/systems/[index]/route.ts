@@ -1,10 +1,10 @@
 import { getSystem } from '@/world/generate';
+import { fail, route } from '@/server/route';
 
-export const GET = async (_req: Request, { params }: { params: Promise<{ id: string; index: string }> }) => {
-  const { id, index } = await params;
+export const GET = route<{ id: string; index: string }>({}, ({ params }) => {
   try {
-    return Response.json(getSystem(id, Number(index)));
+    return Response.json(getSystem(params.id, Number(params.index)));
   } catch {
-    return Response.json({ error: 'Unknown system' }, { status: 404 });
+    return fail(404, 'Unknown system');
   }
-};
+});

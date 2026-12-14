@@ -1,3 +1,4 @@
 import { UNIVERSES } from '@/sim/universe';
+import { route } from '@/server/route';
 
-export const GET = () => Response.json(UNIVERSES);
+export const GET = route({}, () => Response.json(UNIVERSES));
