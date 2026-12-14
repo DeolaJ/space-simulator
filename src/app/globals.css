@@ -50,3 +50,45 @@ button.primary { background: var(--accent); color: #031018; border-color: var(--
 .warn { color: var(--warn); }
 .bad { color: var(--bad); }
 .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+
+.small { font-size: 12px; }
+.big { font-size: 22px; font-weight: 600; }
+.accent { color: var(--accent); }
+.row { display: flex; justify-content: space-between; gap: 12px; align-items: center; }
+
+/* Game */
+.game { position: fixed; inset: 0; overflow: hidden; }
+.hud { position: absolute; inset: 0; pointer-events: none; }
+.hud > * { pointer-events: auto; }
+.hud-top { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); display: flex; gap: 28px; align-items: center; }
+.hud-left { position: absolute; left: 16px; bottom: 16px; width: 230px; }
+.hud-right { position: absolute; right: 16px; bottom: 16px; width: 240px; }
+.hud-help { position: absolute; left: 16px; top: 16px; width: 270px; }
+.hud-help .row { padding: 2px 0; }
+.hud-exit { position: absolute; right: 16px; top: 16px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); text-decoration: none; }
+.hud-messages { position: absolute; top: 90px; left: 50%; transform: translateX(-50%); display: grid; gap: 6px; pointer-events: none; }
+.message { padding: 8px 14px; text-align: center; }
+.throttle { position: relative; height: 8px; margin-top: 10px; border-radius: 4px; background: rgba(255,255,255,0.08); }
+.throttle::after { content: ''; position: absolute; left: 50%; top: -3px; bottom: -3px; width: 1px; background: var(--muted); }
+.throttle-fill { position: absolute; top: 0; bottom: 0; background: var(--accent); border-radius: 4px; }
+.compass { position: relative; width: 96px; height: 96px; margin: 10px auto; border-radius: 50%; border: 1px solid var(--line); background: rgba(0,0,0,0.3); }
+.compass-cross { position: absolute; left: 50%; top: 50%; width: 10px; height: 10px; margin: -5px; border: 1px solid var(--muted); border-radius: 50%; }
+.compass-dot { position: absolute; width: 10px; height: 10px; margin: -5px; border-radius: 50%; background: var(--accent); }
+.compass-dot.behind { background: transparent; border: 2px solid var(--warn); }
+.labels { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.label { position: absolute; left: 0; top: 0; display: none; padding-bottom: 6px; font: 12px ui-monospace, monospace; color: #cfe0ff; white-space: nowrap; text-shadow: 0 0 4px #000; opacity: 0.75; }
+.label.target { color: var(--accent); opacity: 1; font-weight: 700; }
+.label.target::before { content: '◇ '; }
+.label.pilot { opacity: 1; font-weight: 600; }
+.jump-flash { position: absolute; inset: 0; display: grid; place-items: center; background: radial-gradient(circle, rgba(180,220,255,0.9), rgba(10,20,60,0.95)); animation: flash 1.4s ease-out; font: 700 28px ui-monospace, monospace; letter-spacing: 0.4em; color: #031018; }
+@keyframes flash { from { opacity: 0; } 30% { opacity: 1; } to { opacity: 1; } }
+.jump-map { position: absolute; inset: 0; background: rgba(2, 4, 10, 0.6); display: grid; place-items: center; }
+.jump-panel { width: min(760px, 94vw); }
+.tabs { display: flex; gap: 8px; margin: 10px 0; }
+.galaxy { position: relative; height: min(460px, 60vh); border-radius: 8px; background: radial-gradient(circle, rgba(120,150,255,0.18), rgba(0,0,0,0) 70%); border: 1px solid var(--line); }
+.star-dot { position: absolute; width: 10px; height: 10px; margin: -5px; padding: 0; border-radius: 50%; background: #dbe6ff; border: none; }
+.star-dot span { display: none; position: absolute; left: 14px; top: -4px; white-space: nowrap; font-size: 12px; }
+.star-dot:hover { background: var(--accent); }
+.star-dot:hover span { display: block; }
+.star-dot.here { background: var(--good); box-shadow: 0 0 10px var(--good); }
+.star-dot.here span { display: block; color: var(--good); }
