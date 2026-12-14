@@ -8,6 +8,8 @@ import { clientMessageSchema, type PlayerInfo, type ServerMessage } from '@/sim/
 import { getUniverse } from '@/sim/universe';
 import { getSystem } from '@/world/generate';
 import { publishRealmStatus } from './realm-status';
+import { pilotForToken, recordFlight } from './pilots';
+import { length } from '@/sim/math';
 
 // The realm owns the truth. It steps every ship at 60 Hz with the same code the
 // browser uses for prediction, and sends a snapshot of each system 20 times a
@@ -28,6 +30,9 @@ interface Player {
   queue: { seq: number; input: ShipInput }[];
   lastInput: ShipInput;
   ack: number;
+  pilotId?: string;
+  distance: number;
+  flightTime: number;
 }
 
 class Room {
@@ -71,6 +76,8 @@ class Room {
         p.ack = next.seq;
       }
       p.state = stepShip(p.state, p.lastInput, p.stats, this.env, time);
+      p.distance += (p.state.cruising ? p.state.cruiseSpeed : length(p.state.vel)) * SIM_DT;
+      p.flightTime += SIM_DT;
     }
   }
 
@@ -137,9 +144,17 @@ export class Realm {
     return room;
   }
 
-  private leave(player: Player) {
+  private leave(player: Player, jumped = false) {
     const room = player.room;
     if (!room) return;
+    if (player.pilotId) {
+      recordFlight(player.pilotId, {
+        universe: room.universe, system: room.system,
+        distance: player.distance, flightTime: player.flightTime, jumped,
+      }).catch(() => {});
+      player.distance = 0;
+      player.flightTime = 0;
+    }
     room.remove(player);
     if (room.players.size === 0) this.rooms.delete(room.key);
   }
@@ -148,7 +163,16 @@ export class Realm {
     let player: Player | undefined;
     const fail = (message: string) => socket.send(JSON.stringify({ type: 'error', message } satisfies ServerMessage));
 
-    socket.on('message', raw => {
+    // Inputs arrive about 60 times a second; anything far beyond that is abuse
+    let budget = 120;
+    const refill = setInterval(() => { budget = 120; }, 1000);
+    socket.on('close', () => clearInterval(refill));
+
+    socket.on('message', async raw => {
+      if (--budget < 0) {
+        socket.close(1008, 'Too many messages');
+        return;
+      }
       let data: unknown;
       try {
         data = JSON.parse(raw.toString());
@@ -165,6 +189,8 @@ export class Realm {
         if (!universe || msg.system >= universe.systemCount) return fail('That system does not exist');
         const { errors } = checkBlueprint(msg.blueprint);
         if (errors.length) return fail(`This ship cannot fly: ${errors[0]}`);
+        const pilot = await pilotForToken(msg.token);
+        if (player) return;
         player = {
           id: randomUUID().slice(0, 8),
           name: msg.name,
@@ -176,6 +202,9 @@ export class Realm {
           queue: [],
           lastInput: IDLE_INPUT,
           ack: -1,
+          pilotId: pilot?.id,
+          distance: 0,
+          flightTime: 0,
         };
         this.room(msg.universe, msg.system).add(player, this.time);
         return;
@@ -193,7 +222,7 @@ export class Realm {
         const universe = getUniverse(msg.universe);
         if (!universe || msg.system >= universe.systemCount) return fail('That system does not exist');
         if (!player.stats.canCruise) return fail('A cruise drive is needed to jump');
-        this.leave(player);
+        this.leave(player, true);
         this.room(msg.universe, msg.system).add(player, this.time);
       }
     });

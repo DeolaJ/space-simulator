@@ -19,6 +19,7 @@ export const clientMessageSchema = z.discriminatedUnion('type', [
     blueprint: blueprintSchema,
     universe: z.string(),
     system: z.number().int().min(0),
+    token: z.string().max(100).optional(),
   }),
   z.object({
     type: z.literal('input'),
