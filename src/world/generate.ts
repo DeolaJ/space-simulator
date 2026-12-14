@@ -101,7 +101,7 @@ export const generateSystem = (universeId: string, index: number): StarSystem =>
     kind: 'star',
     radius: starRadius,
     mu: 250 * starRadius * starRadius,
-    soiRadius: Infinity,
+    soiRadius: 1e15,
     colors: [starColor(temperature)],
     seed: rng.seed(),
   };
