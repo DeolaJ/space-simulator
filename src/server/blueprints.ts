@@ -1,59 +1,73 @@
-import { promises as fs } from 'node:fs';
-import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import {
-  STARTER_BLUEPRINTS, blueprintSchema, checkBlueprint, computeStats, type Blueprint,
+  STARTER_BLUEPRINTS, checkBlueprint, computeStats, type Blueprint,
 } from '@/sim/blueprint';
-
-// Saved blueprints live in a JSON file. Enough for one server; swap for a
-// database when there is more than one.
+import { can } from './policy';
+import { collection } from './db';
+import type { PilotRecord } from './pilots';
 
 export interface StoredBlueprint extends Blueprint {
   id: string;
   description?: string;
   author?: string;
+  pilotId?: string;
   createdAt?: string;
+  updatedAt?: string;
   starter?: boolean;
 }
 
-const FILE = path.join(process.env.DATA_DIR ?? path.join(process.cwd(), 'data'), 'blueprints.json');
-
-const readSaved = async (): Promise<StoredBlueprint[]> => {
-  try {
-    return JSON.parse(await fs.readFile(FILE, 'utf8'));
-  } catch {
-    return [];
-  }
-};
-
+const saved = collection<StoredBlueprint>('blueprints');
 const starters: StoredBlueprint[] = STARTER_BLUEPRINTS.map(b => ({ ...b, starter: true }));
 
-export const listBlueprints = async () => [...starters, ...(await readSaved()).reverse()];
+const newestFirst = (a: StoredBlueprint, b: StoredBlueprint) =>
+  (b.updatedAt ?? b.createdAt ?? '').localeCompare(a.updatedAt ?? a.createdAt ?? '');
+
+export const listBlueprints = async () => [...starters, ...(await saved.all()).sort(newestFirst)];
 
 export const getBlueprint = async (id: string) =>
-  (await listBlueprints()).find(b => b.id === id);
+  starters.find(b => b.id === id) ?? (await saved.get(id));
 
 export const withStats = (bp: StoredBlueprint) => ({ ...bp, stats: computeStats(bp), check: checkBlueprint(bp) });
 
 export type SaveResult =
   | { ok: true; blueprint: StoredBlueprint }
-  | { ok: false; errors: string[] };
+  | { ok: false; status: number; errors: string[] };
 
-export const saveBlueprint = async (input: unknown, author?: string): Promise<SaveResult> => {
-  const parsed = blueprintSchema.safeParse(input);
-  if (!parsed.success) return { ok: false, errors: parsed.error.issues.map(i => `${i.path.join('.')}: ${i.message}`) };
-  const { errors } = checkBlueprint(parsed.data);
-  if (errors.length) return { ok: false, errors };
+const flightErrors = (bp: Blueprint): SaveResult | null => {
+  const { errors } = checkBlueprint(bp);
+  return errors.length ? { ok: false, status: 422, errors } : null;
+};
 
+export const saveBlueprint = async (bp: Blueprint, pilot: PilotRecord): Promise<SaveResult> => {
+  const decision = can(pilot, 'blueprint:create');
+  if (!decision.ok) return { ok: false, status: decision.status, errors: [decision.reason] };
+  const problem = flightErrors(bp);
+  if (problem) return problem;
   const blueprint: StoredBlueprint = {
-    ...parsed.data,
+    name: bp.name,
+    parts: bp.parts,
     id: randomUUID().slice(0, 8),
-    author: author?.slice(0, 24),
+    author: pilot.name,
+    pilotId: pilot.id,
     createdAt: new Date().toISOString(),
   };
-  const saved = await readSaved();
-  saved.push(blueprint);
-  await fs.mkdir(path.dirname(FILE), { recursive: true });
-  await fs.writeFile(FILE, JSON.stringify(saved.slice(-500), null, 2));
-  return { ok: true, blueprint };
+  return { ok: true, blueprint: await saved.put(blueprint) };
+};
+
+export const updateBlueprint = async (id: string, bp: Blueprint, pilot: PilotRecord): Promise<SaveResult> => {
+  const existing = await getBlueprint(id);
+  const decision = can(pilot, 'blueprint:update', existing);
+  if (!decision.ok) return { ok: false, status: decision.status, errors: [decision.reason] };
+  const problem = flightErrors(bp);
+  if (problem) return problem;
+  const blueprint = { ...existing!, name: bp.name, parts: bp.parts, updatedAt: new Date().toISOString() };
+  return { ok: true, blueprint: await saved.put(blueprint) };
+};
+
+export const deleteBlueprint = async (id: string, pilot: PilotRecord) => {
+  const existing = await getBlueprint(id);
+  const decision = can(pilot, 'blueprint:delete', existing);
+  if (!decision.ok) return { ok: false as const, status: decision.status, errors: [decision.reason] };
+  await saved.remove(id);
+  return { ok: true as const };
 };
