@@ -1,6 +1,7 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { collection } from './db';
+import { DEFAULT_PILOT_CLASS, PILOT_CLASSES } from '@/sim/pilots';
 
 // Pilots are lightweight accounts: the browser keeps a secret token and sends it
 // as a bearer token. Enough to own ships and keep progress until real sign-in.
@@ -8,6 +9,13 @@ import { collection } from './db';
 export const pilotInputSchema = z.object({
   name: z.string().trim().min(1).max(24),
   color: z.string().regex(/^#[0-9a-f]{6}$/i),
+  pilotClass: z.enum(PILOT_CLASSES.map(p => p.id) as [string, ...string[]]).default(DEFAULT_PILOT_CLASS),
+});
+
+export const pilotUpdateSchema = z.object({
+  name: pilotInputSchema.shape.name.optional(),
+  color: pilotInputSchema.shape.color.optional(),
+  pilotClass: z.enum(PILOT_CLASSES.map(p => p.id) as [string, ...string[]]).optional(),
 });
 
 export interface PilotStats {
@@ -21,6 +29,7 @@ export interface PilotRecord {
   id: string;
   name: string;
   color: string;
+  pilotClass: string;
   tokenHash: string;
   createdAt: string;
   lastSeen: string;
@@ -61,8 +70,10 @@ export const pilotFromRequest = (req: Request) => {
   return pilotForToken(header.startsWith('Bearer ') ? header.slice(7) : undefined);
 };
 
-export const updatePilot = async (pilot: PilotRecord, changes: Partial<z.infer<typeof pilotInputSchema>>) =>
-  pilots.put({ ...pilot, ...changes, lastSeen: new Date().toISOString() });
+export const updatePilot = async (pilot: PilotRecord, changes: z.infer<typeof pilotUpdateSchema>) => {
+  const defined = Object.fromEntries(Object.entries(changes).filter(([, v]) => v !== undefined));
+  return pilots.put({ ...pilot, ...defined, lastSeen: new Date().toISOString() });
+};
 
 // Called by the realm when a pilot leaves a system
 export const recordFlight = async (id: string, flight: {

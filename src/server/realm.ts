@@ -6,6 +6,7 @@ import {
 } from '@/sim/flight';
 import { clientMessageSchema, type PlayerInfo, type ServerMessage } from '@/sim/protocol';
 import { getUniverse } from '@/sim/universe';
+import { getPilotClass } from '@/sim/pilots';
 import { getSystem } from '@/world/generate';
 import { publishRealmStatus } from './realm-status';
 import { pilotForToken, recordFlight } from './pilots';
@@ -22,6 +23,7 @@ interface Player {
   id: string;
   name: string;
   color: string;
+  pilotClass: string;
   blueprint: Blueprint;
   stats: ShipStats;
   socket: WebSocket;
@@ -91,7 +93,7 @@ class Room {
   }
 }
 
-const info = (p: Player): PlayerInfo => ({ id: p.id, name: p.name, color: p.color, blueprint: p.blueprint });
+const info = (p: Player): PlayerInfo => ({ id: p.id, name: p.name, color: p.color, pilotClass: p.pilotClass, blueprint: p.blueprint });
 
 const send = (p: Player, message: ServerMessage) => {
   if (p.socket.readyState === p.socket.OPEN) p.socket.send(JSON.stringify(message));
@@ -191,12 +193,15 @@ export class Realm {
         if (errors.length) return fail(`This ship cannot fly: ${errors[0]}`);
         const pilot = await pilotForToken(msg.token);
         if (player) return;
+        // A signed-in pilot flies as the class on their profile
+        const pilotClass = getPilotClass(pilot?.pilotClass ?? msg.pilotClass).id;
         player = {
           id: randomUUID().slice(0, 8),
           name: msg.name,
           color: msg.color,
+          pilotClass,
           blueprint: msg.blueprint,
-          stats: computeStats(msg.blueprint),
+          stats: computeStats(msg.blueprint, pilotClass),
           socket,
           state: undefined as unknown as ShipState,
           queue: [],

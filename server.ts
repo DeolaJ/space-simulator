@@ -40,7 +40,7 @@ server.on('upgrade', (req, socket, head) => {
     return;
   }
   stampClientIp(req);
-  const headers = new Headers(Object.entries(req.headers).flatMap(([k, v]) => (typeof v === 'string' ? [[k, v]] : [])));
+  const headers = new Headers(Object.entries(req.headers).flatMap(([k, v]) => (typeof v === 'string' ? [[k, v] as [string, string]] : [])));
   const ip = clientIp(headers);
   const open = socketsPerIp.get(ip) ?? 0;
   if (!isAllowedOrigin(req.headers.origin, req.headers.host) || open >= MAX_SOCKETS_PER_IP) {

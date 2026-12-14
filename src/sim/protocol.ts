@@ -20,6 +20,7 @@ export const clientMessageSchema = z.discriminatedUnion('type', [
     universe: z.string(),
     system: z.number().int().min(0),
     token: z.string().max(100).optional(),
+    pilotClass: z.string().max(24).optional(),
   }),
   z.object({
     type: z.literal('input'),
@@ -35,6 +36,7 @@ export interface PlayerInfo {
   id: string;
   name: string;
   color: string;
+  pilotClass: string;
   blueprint: Blueprint;
 }
 
