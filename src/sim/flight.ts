@@ -77,26 +77,30 @@ export const stepShip = (
   let cruising = state.cruising;
   let cruiseSpeed = state.cruiseSpeed;
   let vel = state.vel;
-  if (input.cruise && !cruising && stats.canCruise && near.altitude > CRUISE_MIN_ALTITUDE) {
+  const h = stats.handling;
+  const cruiseFloor = CRUISE_MIN_ALTITUDE * h.cruiseAltitude;
+  const topSpeed = rules.flightMaxSpeed * h.topSpeed;
+  if (input.cruise && !cruising && stats.canCruise && near.altitude > cruiseFloor) {
     cruising = true;
     cruiseSpeed = Math.max(0, -rotate(inv, vel).z);
   }
-  const dropOut = cruising && (!input.cruise || near.altitude < CRUISE_MIN_ALTITUDE);
+  const dropOut = cruising && (!input.cruise || near.altitude < cruiseFloor);
   if (dropOut) {
     cruising = false;
-    vel = scale(forward, Math.min(cruiseSpeed, rules.flightMaxSpeed));
+    vel = scale(forward, Math.min(cruiseSpeed, topSpeed));
     cruiseSpeed = 0;
   }
 
   // Turning
-  const maxRate = cruising ? CRUISE_TURN_RATE : MAX_TURN_RATE;
+  const maxRate = (cruising ? CRUISE_TURN_RATE : MAX_TURN_RATE) * h.turn;
   const target = vec(input.pitch * maxRate, input.yaw * maxRate, input.roll * maxRate);
   let engineFraction = 0;
 
   let force = vec();
   if (!cruising) {
-    const maxSpeed = rules.flightMaxSpeed * (input.boost ? 2 : 1);
-    const main = stats.mainThrust * (input.boost ? 1.5 : 1);
+    const boost = 1 + 0.5 * h.boost;
+    const maxSpeed = topSpeed * (input.boost ? 1 + h.boost : 1);
+    const main = stats.mainThrust * (input.boost ? boost : 1);
     const rcs = stats.rcsThrust;
     const local = rotate(inv, vel);
 
@@ -118,7 +122,7 @@ export const stepShip = (
   }
 
   // Off-centre engines twist the ship; the assist fights it with whatever torque it has
-  const engineTorque = scale(stats.engineTorque, engineFraction * (input.boost ? 1.5 : 1));
+  const engineTorque = scale(stats.engineTorque, engineFraction * (input.boost && !cruising ? 1 + 0.5 * h.boost : 1));
   const cap = stats.torqueCapacity;
   const w = state.angVel;
   let control: Vec3;
@@ -141,7 +145,7 @@ export const stepShip = (
 
   let pos = state.pos;
   if (cruising) {
-    const cap2 = Math.min(rules.lightSpeed, Math.max(2_000, near.altitude * CRUISE_SPEED_PER_METRE));
+    const cap2 = Math.min(rules.lightSpeed, Math.max(2_000, near.altitude * CRUISE_SPEED_PER_METRE)) * h.cruise;
     const want = Math.max(0, input.thrust) * cap2;
     const rate = want > cruiseSpeed ? 0.5 : 3;
     cruiseSpeed += (want - cruiseSpeed) * Math.min(1, rate * dt);

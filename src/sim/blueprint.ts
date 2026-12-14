@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { CELL_SIZE, PART_BY_ID } from './parts';
 import { vec, add, scale, sub, cross, length, type Vec3 } from './math';
+import { pilotModifiers } from './pilots';
 
 export const GRID_LIMIT = 8;   // cells may sit from -8 to 8 on each axis
 export const MAX_PARTS = 120;
@@ -35,6 +36,13 @@ export interface ShipStats {
   cargo: number;
   radius: number;               // rough bounding radius, for collisions and the camera
   acceleration: number;         // m/s^2 at full main thrust
+  handling: {                   // from the pilot flying it
+    turn: number;
+    topSpeed: number;
+    boost: number;
+    cruise: number;
+    cruiseAltitude: number;
+  };
 }
 
 export interface BlueprintCheck {
@@ -108,7 +116,9 @@ export const checkBlueprint = (bp: Blueprint): BlueprintCheck => {
   return { errors, warnings };
 };
 
-export const computeStats = (bp: Blueprint): ShipStats => {
+// Stats for a ship as flown by a given pilot class (or a neutral pilot)
+export const computeStats = (bp: Blueprint, pilotClass?: string): ShipStats => {
+  const mod = pilotModifiers(pilotClass);
   const parts = bp.parts
     .map(p => ({ p, spec: PART_BY_ID[p.part], pos: vec(p.x * CELL_SIZE, p.y * CELL_SIZE, p.z * CELL_SIZE) }))
     .filter(x => x.spec);
@@ -116,7 +126,7 @@ export const computeStats = (bp: Blueprint): ShipStats => {
   const mass = parts.reduce((m, x) => m + x.spec.mass, 0) || 1;
   const com = scale(parts.reduce((acc, x) => add(acc, scale(x.pos, x.spec.mass)), vec()), 1 / mass);
 
-  const powerGenerated = parts.reduce((s, x) => s + Math.max(0, x.spec.power), 0);
+  const powerGenerated = parts.reduce((s, x) => s + Math.max(0, x.spec.power), 0) * (pilotClass ? mod.power : 1);
   const powerDrawn = parts.reduce((s, x) => s + Math.max(0, -x.spec.power), 0);
   const powerRatio = powerDrawn === 0 ? 1 : Math.min(1, powerGenerated / powerDrawn);
 
@@ -137,12 +147,12 @@ export const computeStats = (bp: Blueprint): ShipStats => {
     radius = Math.max(radius, length(r) + CELL_SIZE);
 
     if (x.spec.thrust) {
-      const thrust = x.spec.thrust * powerRatio;
+      const thrust = x.spec.thrust * powerRatio * (pilotClass ? mod.thrust : 1);
       mainThrust += thrust;
       engineTorque = add(engineTorque, cross(r, vec(0, 0, -thrust)));
     }
     if (x.spec.rcsThrust) {
-      const f = x.spec.rcsThrust * powerRatio;
+      const f = x.spec.rcsThrust * powerRatio * (pilotClass ? mod.rcs : 1);
       rcsThrust += f;
       // A thruster turns the ship harder the further it sits from the axis
       torqueCapacity.x += f * Math.max(CELL_SIZE / 2, Math.hypot(r.y, r.z));
@@ -151,6 +161,7 @@ export const computeStats = (bp: Blueprint): ShipStats => {
     }
   }
 
+  const turn = pilotClass ? mod.turn : 1;
   return {
     mass,
     centerOfMass: com,
@@ -158,7 +169,7 @@ export const computeStats = (bp: Blueprint): ShipStats => {
     mainThrust,
     rcsThrust: Math.max(rcsThrust, 20_000), // the cockpit has small manoeuvring jets
     engineTorque,
-    torqueCapacity,
+    torqueCapacity: scale(torqueCapacity, turn),
     powerGenerated,
     powerDrawn,
     powerRatio,
@@ -166,17 +177,31 @@ export const computeStats = (bp: Blueprint): ShipStats => {
     cargo: parts.reduce((s, x) => s + (x.spec.cargo ?? 0), 0),
     radius,
     acceleration: mainThrust / mass,
+    handling: pilotClass
+      ? { turn, topSpeed: mod.topSpeed, boost: mod.boost, cruise: mod.cruise, cruiseAltitude: mod.cruiseAltitude }
+      : { turn: 1, topSpeed: 1, boost: 1, cruise: 1, cruiseAltitude: 1 },
   };
 };
 
 const P = (part: string, x: number, y: number, z: number): PlacedPart => ({ part, x, y, z });
 
+export interface StarterShip extends Blueprint {
+  id: string;
+  role: string;
+  description: string;
+  pros: string[];
+  cons: string[];
+}
+
 // Ships every pilot can fly straight away
-export const STARTER_BLUEPRINTS: (Blueprint & { id: string; description: string })[] = [
+export const STARTER_BLUEPRINTS: StarterShip[] = [
   {
     id: 'kestrel',
     name: 'Kestrel',
-    description: 'A light, balanced scout. Quick to turn and has a cruise drive.',
+    role: 'Scout',
+    description: 'The Lanefarers\' standard runner. Light, balanced and easy to learn.',
+    pros: ['Balanced thrust, flies straight', 'Has a cruise drive', 'Forgiving for new pilots'],
+    cons: ['No cargo', 'Average at everything'],
     parts: [
       P('cockpit', 0, 0, -2), P('hull', 0, 0, -1), P('reactor', 0, 0, 0), P('drive', 0, 0, 1),
       P('engine', 0, 0, 2), P('wing', -1, 0, 0), P('wing', 1, 0, 0),
@@ -184,9 +209,24 @@ export const STARTER_BLUEPRINTS: (Blueprint & { id: string; description: string 
     ],
   },
   {
+    id: 'wisp',
+    name: 'Wisp',
+    role: 'Interceptor',
+    description: 'Aegis Wing\'s close-patrol craft. Barely more than a cockpit strapped to an engine.',
+    pros: ['Highest acceleration for its size', 'Turns on a coin'],
+    cons: ['No cruise drive, so it cannot cruise or jump', 'No cargo'],
+    parts: [
+      P('cockpit', 0, 0, -1), P('reactor', 0, 0, 0), P('engine', 0, 0, 1),
+      P('thruster', -1, 0, 0), P('thruster', 1, 0, 0), P('thruster', 0, 1, 0), P('thruster', 0, -1, 0),
+    ],
+  },
+  {
     id: 'mule',
     name: 'Mule',
-    description: 'A hauler with lots of cargo and one engine bolted on the side. It pulls left under thrust.',
+    role: 'Hauler',
+    description: 'A Deepline workhorse with one engine bolted on the side.',
+    pros: ['30 units of cargo', 'Cheap to run'],
+    cons: ['Pulls left under thrust', 'Slow to accelerate'],
     parts: [
       P('cockpit', 0, 0, -2), P('hull', 0, 0, -1), P('cargo', 0, 0, 0), P('cargo', -1, 0, 0),
       P('cargo', 1, 0, 0), P('reactor', 0, 0, 1), P('drive', 1, 0, 1), P('hull', 0, 0, 2), P('engine', 1, 0, 2),
@@ -196,12 +236,30 @@ export const STARTER_BLUEPRINTS: (Blueprint & { id: string; description: string 
   {
     id: 'lancer',
     name: 'Lancer',
-    description: 'Twin heavy engines and two reactors. Very fast in a straight line, heavy in the turns.',
+    role: 'Racer',
+    description: 'Twin heavy engines and two reactors, built for the Veil runs.',
+    pros: ['Very fast in a straight line', 'Plenty of spare power'],
+    cons: ['Heavy in the turns', 'Long braking distance'],
     parts: [
       P('cockpit', 0, 0, -3), P('hull', 0, 0, -2), P('reactor', 0, 0, -1), P('reactor', 0, 0, 0),
       P('drive', 0, 0, 1), P('hull', -1, 0, 1), P('hull', 1, 0, 1),
       P('engine-heavy', -1, 0, 2), P('engine-heavy', 1, 0, 2), P('hull', 0, 0, 2),
       P('wing', -2, 0, 1), P('wing', 2, 0, 1), P('thruster', -3, 0, 1), P('thruster', 3, 0, 1),
+    ],
+  },
+  {
+    id: 'bastion',
+    name: 'Bastion',
+    role: 'Freighter',
+    description: 'A Deepline long-hauler that carries a small colony\'s worth of supplies.',
+    pros: ['60 units of cargo', 'Spare power for heavy builds'],
+    cons: ['The heaviest starter by far', 'Wide turning circle'],
+    parts: [
+      P('cockpit', 0, 0, -3), P('hull', 0, 0, -2), P('cargo', -1, 0, -2), P('cargo', 1, 0, -2),
+      P('reactor', 0, 0, -1), P('cargo', -1, 0, -1), P('cargo', 1, 0, -1),
+      P('reactor', 0, 0, 0), P('cargo', -1, 0, 0), P('cargo', 1, 0, 0),
+      P('drive', 0, 0, 1), P('engine', -1, 0, 1), P('engine', 1, 0, 1),
+      P('thruster', -2, 0, -1), P('thruster', 2, 0, -1), P('thruster', 0, 1, 0), P('thruster', 0, -1, 0),
     ],
   },
 ];

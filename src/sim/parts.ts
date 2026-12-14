@@ -35,7 +35,7 @@ export const PARTS: PartSpec[] = [
     description: 'Manoeuvring thrust in every direction. Further from the centre gives more turning force.' },
   { id: 'wing', name: 'Wing', category: 'wing', mass: 300, power: 0, color: '#5d6b85',
     description: 'Mostly for looks in space. Adds reach for thrusters.' },
-  { id: 'cargo', name: 'Cargo pod', category: 'cargo', mass: 500, power: 0, cargo: 10, color: '#c4a46b',
+  { id: 'cargo', name: 'Cargo pod', category: 'cargo', mass: 1200, power: 0, cargo: 10, color: '#c4a46b',
     description: 'Holds 10 units of cargo.' },
   { id: 'drive', name: 'Cruise drive', category: 'drive', mass: 1800, power: -380, color: '#b78cff',
     description: 'Needed for cruise between planets and for jumps between systems and universes.' },

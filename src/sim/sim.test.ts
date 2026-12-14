@@ -25,6 +25,26 @@ describe('blueprints', () => {
   });
 });
 
+describe('pilots', () => {
+  const kestrel = STARTER_BLUEPRINTS[0];
+
+  it('change how a ship performs', () => {
+    expect(computeStats(kestrel, 'hauler').mainThrust).toBeCloseTo(computeStats(kestrel).mainThrust * 1.25);
+    expect(computeStats(kestrel, 'ace').torqueCapacity.y).toBeCloseTo(computeStats(kestrel).torqueCapacity.y * 1.35);
+    expect(computeStats(kestrel, 'engineer').powerGenerated).toBeCloseTo(900 * 1.3);
+  });
+
+  it('a courier cruises faster than an ace', () => {
+    const cruise = (pilot: string) => {
+      const stats = computeStats(kestrel, pilot);
+      let state = spawnState(env);
+      for (let i = 0; i < 600; i++) state = stepShip(state, { ...IDLE_INPUT, thrust: 1, cruise: true }, stats, env, i / 60);
+      return state.cruiseSpeed;
+    };
+    expect(cruise('courier')).toBeGreaterThan(cruise('ace') * 1.3);
+  });
+});
+
 describe('flight', () => {
   const fly = (blueprint: Blueprint = STARTER_BLUEPRINTS[0], steps = 120, cruise = false) => {
     const stats = computeStats(blueprint);
