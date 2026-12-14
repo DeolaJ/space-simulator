@@ -92,3 +92,31 @@ button.primary { background: var(--accent); color: #031018; border-color: var(--
 .star-dot:hover span { display: block; }
 .star-dot.here { background: var(--good); box-shadow: 0 0 10px var(--good); }
 .star-dot.here span { display: block; color: var(--good); }
+
+/* Launch page */
+.home { max-width: 1100px; margin: 0 auto; padding: 32px 20px 60px; display: grid; gap: 18px; }
+.home h1 { margin: 0 0 6px; font-size: 34px; letter-spacing: 0.02em; }
+.home h2 { margin: 0 0 12px; font-size: 16px; text-transform: uppercase; letter-spacing: 0.12em; color: var(--muted); }
+.home-header { display: flex; justify-content: space-between; align-items: flex-end; gap: 20px; flex-wrap: wrap; }
+.home-header p { max-width: 620px; margin: 0; }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
+.card { text-align: left; padding: 12px 14px; border-radius: 10px; background: rgba(255,255,255,0.03); }
+.card p { margin: 6px 0; }
+.card.selected, .part.selected { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; background: rgba(95, 212, 255, 0.08); }
+.stat-grid { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; margin-top: 8px; }
+.stat-grid span:nth-child(odd) { color: var(--muted); }
+.swatch { width: 28px; height: 28px; padding: 0; border-radius: 50%; border: 2px solid transparent; }
+.swatch.selected { border-color: #fff; }
+.launch { padding: 10px 28px; font-size: 16px; }
+.room { padding: 8px 0; border-top: 1px solid var(--line); }
+
+/* Hangar */
+.hangar { position: fixed; inset: 0; display: grid; grid-template-columns: 280px 1fr 300px; gap: 12px; padding: 12px; }
+.hangar-parts, .hangar-stats { overflow-y: auto; }
+.hangar-parts h2 { font-size: 14px; text-transform: uppercase; letter-spacing: 0.12em; color: var(--muted); }
+.hangar-view { position: relative; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.hangar-hint { position: absolute; left: 12px; bottom: 10px; }
+.hangar-stats input { width: 100%; font-size: 16px; }
+.part { display: flex; gap: 10px; width: 100%; text-align: left; margin-bottom: 6px; align-items: flex-start; }
+.swatch-dot { flex: none; width: 12px; height: 12px; border-radius: 3px; margin-top: 4px; }
+.block { display: block; }
