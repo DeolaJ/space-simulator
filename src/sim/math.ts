@@ -89,6 +89,31 @@ export const slerp = (a: Quat, b: Quat, t: number): Quat => {
   };
 };
 
+// The rotation that points -Z along `forward` with +Y as close to `up` as possible
+export const quatLookAt = (forward: Vec3, up: Vec3 = vec(0, 1, 0)): Quat => {
+  const z = scale(normalize(forward), -1);
+  let x = cross(up, z);
+  if (length(x) < 1e-6) x = cross(vec(1, 0, 0), z);
+  x = normalize(x);
+  const y = cross(z, x);
+  const trace = x.x + y.y + z.z;
+  let q: Quat;
+  if (trace > 0) {
+    const s = 0.5 / Math.sqrt(trace + 1);
+    q = { w: 0.25 / s, x: (y.z - z.y) * s, y: (z.x - x.z) * s, z: (x.y - y.x) * s };
+  } else if (x.x > y.y && x.x > z.z) {
+    const s = 2 * Math.sqrt(1 + x.x - y.y - z.z);
+    q = { w: (y.z - z.y) / s, x: 0.25 * s, y: (y.x + x.y) / s, z: (z.x + x.z) / s };
+  } else if (y.y > z.z) {
+    const s = 2 * Math.sqrt(1 + y.y - x.x - z.z);
+    q = { w: (z.x - x.z) / s, x: (y.x + x.y) / s, y: 0.25 * s, z: (z.y + y.z) / s };
+  } else {
+    const s = 2 * Math.sqrt(1 + z.z - x.x - y.y);
+    q = { w: (x.y - y.x) / s, x: (z.x + x.z) / s, y: (z.y + y.z) / s, z: 0.25 * s };
+  }
+  return quatNormalize(q);
+};
+
 // Ships face down -Z, like three.js cameras
 export const FORWARD = vec(0, 0, -1);
 export const UP = vec(0, 1, 0);

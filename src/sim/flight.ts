@@ -1,6 +1,6 @@
 import {
-  vec, add, sub, scale, length, normalize, rotate, quatConj, integrateRotation, clamp, quat,
-  FORWARD, type Vec3, type Quat,
+  vec, add, sub, scale, length, normalize, rotate, quatConj, integrateRotation, clamp, quatLookAt,
+  quatFromAxisAngle, FORWARD, type Vec3, type Quat,
 } from './math';
 import type { ShipStats } from './blueprint';
 import type { UniverseRules } from './universe';
@@ -205,12 +205,13 @@ export const spawnState = (env: Environment, slot = 0): ShipState => {
   const { station } = env.system;
   const angle = slot * 0.7;
   const pos = add(station.offset, vec(Math.cos(angle) * 300, 40 + (slot % 4) * 30, 600 + Math.sin(angle) * 300));
-  // Face the planet's horizon, away from the station
+  // Look past the station towards the planet, so both are in view
+  const toPlanet = rotate(quatFromAxisAngle(vec(0, 1, 0), 0.5), scale(pos, -1));
   return {
     frame: station.planetId,
     pos,
     vel: vec(),
-    rot: quat(),
+    rot: quatLookAt(toPlanet),
     angVel: vec(),
     cruising: false,
     cruiseSpeed: 0,
