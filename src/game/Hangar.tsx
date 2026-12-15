@@ -9,7 +9,8 @@ import {
   STARTER_BLUEPRINTS, GRID_LIMIT, checkBlueprint, computeStats, type Blueprint, type PlacedPart,
 } from '@/sim/blueprint';
 import { CELL_SIZE, PARTS, PART_BY_ID } from '@/sim/parts';
-import { loadPilot } from '@/lib/pilot';
+import { api, type PilotProfile } from '@/lib/api';
+import { ensurePilot } from '@/lib/pilot';
 import { ShipModel } from './ShipModel';
 
 // Click a face of the ship to add the selected part there. Right-click a part to remove it.
@@ -27,14 +28,21 @@ export default function Hangar() {
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState<{ id: string } | null>(null);
   const [serverErrors, setServerErrors] = useState<string[]>([]);
+  const [pilot, setPilot] = useState<PilotProfile>();
+  const [editing, setEditing] = useState<string | null>(null); // id of the pilot's own ship being edited
 
   useEffect(() => {
-    setColor(loadPilot().color);
-    const from = params.get('from');
-    if (!from) return;
-    fetch(`/api/blueprints/${encodeURIComponent(from)}`)
-      .then(r => (r.ok ? r.json() : null))
-      .then(b => b && setBlueprint({ name: `${b.name} Mk II`, parts: b.parts }));
+    ensurePilot().then(p => {
+      setPilot(p);
+      setColor(p.color);
+      const from = params.get('from');
+      if (!from) return;
+      api.blueprints.get(from).then(b => {
+        const own = b.pilotId === p.id;
+        setEditing(own ? b.id : null);
+        setBlueprint({ name: own ? b.name : `${b.name} Mk II`, parts: b.parts });
+      }).catch(() => {});
+    }).catch(e => setServerErrors([e.message]));
   }, [params]);
 
   const stats = useMemo(() => computeStats(blueprint), [blueprint]);
@@ -62,18 +70,16 @@ export default function Hangar() {
     return { x: cell.x + Math.round(n.x), y: cell.y + Math.round(n.y), z: cell.z + Math.round(n.z) };
   };
 
-  const save = async () => {
+  const save = async (asNew: boolean) => {
     setSaving(true);
     setServerErrors([]);
     try {
-      const res = await fetch('/api/blueprints', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ ...blueprint, author: loadPilot().name }),
-      });
-      const body = await res.json();
-      if (!res.ok) setServerErrors(body.errors ?? ['Could not save']);
-      else setSaved({ id: body.id });
+      const body = { name: blueprint.name, parts: blueprint.parts };
+      const result = editing && !asNew ? await api.blueprints.update(editing, body) : await api.blueprints.create(body);
+      setEditing(result.id);
+      setSaved({ id: result.id });
+    } catch (e) {
+      setServerErrors((e as { errors?: string[] }).errors ?? [(e as Error).message]);
     } finally {
       setSaving(false);
     }
@@ -88,7 +94,7 @@ export default function Hangar() {
   return (
     <div className="hangar">
       <aside className="panel hangar-parts">
-        <Link href="/" className="small">← Back</Link>
+        <Link href="/" className="back">← Launch bay</Link>
         <h2>Parts</h2>
         {PARTS.map(p => (
           <button key={p.id} className={`part ${selected === p.id ? 'selected' : ''}`} onClick={() => setSelected(p.id)}>
@@ -170,7 +176,12 @@ export default function Hangar() {
             <option value="">Start from…</option>
             {STARTER_BLUEPRINTS.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
           </select>
-          <button className="primary" disabled={saving || check.errors.length > 0} onClick={save}>{saving ? 'Saving…' : 'Save ship'}</button>
+        </div>
+        <div className="row" style={{ marginTop: 10 }}>
+          {editing && <button className="btn" disabled={saving || check.errors.length > 0} onClick={() => save(true)}>Save as new</button>}
+          <button className="btn primary" disabled={saving || check.errors.length > 0 || !pilot} onClick={() => save(false)}>
+            {saving ? 'Saving…' : editing ? 'Save changes' : 'Save ship'}
+          </button>
         </div>
         {saved && (
           <p className="good small">
