@@ -156,3 +156,7 @@ Pilots and ships are saved as JSON in `DATA_DIR` (default `./data`). Mount a vol
 ## Roadmap
 
 See [ROADMAP.md](ROADMAP.md).
+
+## License
+
+MIT. See [LICENSE](LICENSE).
