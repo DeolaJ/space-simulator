@@ -27,14 +27,14 @@ interface Target {
   body?: Body;
 }
 
-function listTargets(system: StarSystem): Target[] {
-  const planets = system.planets.map(p => ({ name: p.name, body: p }));
-  return [...planets, { name: system.station.name }];
+function listTargets(starSystem: StarSystem): Target[] {
+  const planets = starSystem.planets.map(p => ({ name: p.name, body: p }));
+  return [...planets, { name: starSystem.station.name }];
 }
 
 export function Scene({ session, controls, targetIndex, othersVersion, labels }: Props) {
   const { camera } = useThree();
-  const system = session.env.system;
+  const starSystem = session.env.system;
   const starRef = useRef<THREE.Group>(null);
   const planetRefs = useRef<(THREE.Group | null)[]>([]);
   const stationRef = useRef<THREE.Group>(null);
@@ -47,17 +47,17 @@ export function Scene({ session, controls, targetIndex, othersVersion, labels }:
   const frames = useRef({ count: 0, time: 0, fps: 0 });
   const wasCruising = useRef(false);
 
-  const targets = useMemo(() => listTargets(system), [system]);
+  const targets = useMemo(() => listTargets(starSystem), [starSystem]);
   const dust = useMemo(() => createDust(), []);
   const sky = useMemo(() => createSky(), []);
 
   useEffect(() => {
     camRot.current = { ...session.state.rot };
-  }, [session, system]);
+  }, [session, starSystem]);
 
   const stationPosition = (t: number) => {
-    const planet = findBody(system, system.station.planetId)!;
-    return add(bodyPosition(planet, t), system.station.offset);
+    const planet = findBody(starSystem, starSystem.station.planetId)!;
+    return add(bodyPosition(planet, t), starSystem.station.offset);
   };
 
   const syncCruise = (cruising: boolean) => {
@@ -85,7 +85,7 @@ export function Scene({ session, controls, targetIndex, othersVersion, labels }:
   const labelPosition = (key: string, origin: Vec3, t: number): Vec3 | undefined => {
     if (key === 'station') return sub(stationPosition(t), origin);
     if (key.startsWith('planet:')) {
-      const body = findBody(system, key.slice(7));
+      const body = findBody(starSystem, key.slice(7));
       return body ? sub(bodyPosition(body, t), origin) : undefined;
     }
     const other = session.others.get(key);
@@ -136,7 +136,7 @@ export function Scene({ session, controls, targetIndex, othersVersion, labels }:
       assist: controls.assist,
       cruiseRequested: controls.cruise,
       cruising: me.cruising,
-      frameName: findBody(system, me.frame)?.name ?? system.name,
+      frameName: findBody(starSystem, me.frame)?.name ?? starSystem.name,
       nearestName: near.body.name,
       altitude: near.altitude,
       targetName: target.name,
@@ -145,7 +145,7 @@ export function Scene({ session, controls, targetIndex, othersVersion, labels }:
       status: session.status,
       players: session.others.size + 1,
       universeName: getUniverse(session.universe)?.name ?? session.universe,
-      systemName: system.name,
+      systemName: starSystem.name,
       power: session.stats.powerRatio,
       canCruise: session.stats.canCruise,
       fps: frames.current.fps,
@@ -162,7 +162,7 @@ export function Scene({ session, controls, targetIndex, othersVersion, labels }:
     syncCruise(me.cruising);
 
     place(starRef.current, sub(vec(), origin));
-    system.planets.forEach((p, i) => place(planetRefs.current[i], sub(bodyPosition(p, t), origin)));
+    starSystem.planets.forEach((p, i) => place(planetRefs.current[i], sub(bodyPosition(p, t), origin)));
     place(stationRef.current, sub(stationPosition(t), origin));
     orient(shipRef.current, me.rot);
 
@@ -201,15 +201,15 @@ export function Scene({ session, controls, targetIndex, othersVersion, labels }:
       </group>
 
       <group ref={starRef}>
-        <pointLight intensity={3.2} decay={0} color={system.star.colors[0]} />
+        <pointLight intensity={3.2} decay={0} color={starSystem.star.colors[0]} />
         <mesh>
-          <sphereGeometry args={[system.star.radius, 48, 32]} />
-          <meshBasicMaterial color={system.star.colors[0]} toneMapped={false} />
+          <sphereGeometry args={[starSystem.star.radius, 48, 32]} />
+          <meshBasicMaterial color={starSystem.star.colors[0]} toneMapped={false} />
         </mesh>
-        <sprite scale={[system.star.radius * 9, system.star.radius * 9, 1]}>
+        <sprite scale={[starSystem.star.radius * 9, starSystem.star.radius * 9, 1]}>
           <spriteMaterial
             map={glowTexture()}
-            color={system.star.colors[0]}
+            color={starSystem.star.colors[0]}
             blending={THREE.AdditiveBlending}
             depthWrite={false}
             transparent
@@ -218,7 +218,7 @@ export function Scene({ session, controls, targetIndex, othersVersion, labels }:
         </sprite>
       </group>
 
-      {system.planets.map((p, i) => (
+      {starSystem.planets.map((p, i) => (
         <group key={p.id} ref={el => { planetRefs.current[i] = el; }}>
           <Planet body={p} />
         </group>
