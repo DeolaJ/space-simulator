@@ -95,7 +95,7 @@ export function Scene({ session, controls, targetIndex, othersVersion, labels }:
     const me = session.state;
     const origin = session.worldPosition();
 
-    // Keep the cruise switch honest when the ship refuses or drops out
+    // Turn cruise off when the ship has no drive or drops out of cruise
     if (controls.cruise && !session.stats.canCruise) {
       controls.cruise = false;
       pushMessage('This ship has no cruise drive');
