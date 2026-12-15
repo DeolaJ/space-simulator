@@ -13,6 +13,8 @@ export interface GameProps {
   name: string;
   color: string;
   blueprint: Blueprint;
+  pilotClass: string;
+  token: string | null;
   universe: string;
   system: number;
   online: boolean;
@@ -25,8 +27,8 @@ export default function Game(props: GameProps) {
   const labels = useRef<HTMLDivElement>(null);
 
   const session = useMemo(
-    () => new GameSession(props.name, props.color, props.blueprint, props.universe, props.system, props.online),
-    [props.name, props.color, props.blueprint, props.universe, props.system, props.online],
+    () => new GameSession(props.name, props.color, props.blueprint, props.pilotClass, props.token, props.universe, props.system, props.online),
+    [props.name, props.color, props.blueprint, props.pilotClass, props.token, props.universe, props.system, props.online],
   );
 
   const controls = useMemo(() => new Controls(action => {
@@ -89,7 +91,7 @@ export default function Game(props: GameProps) {
           <div key={o.info.id} data-key={o.info.id} className="label pilot" style={{ color: o.info.color }}>{o.info.name}</div>
         ))}
       </div>
-      <Hud />
+      <Hud pilotName={props.name} pilotClass={props.pilotClass} />
       {showMap && (
         <JumpMap
           current={{ universe: session.universe, system: session.system }}

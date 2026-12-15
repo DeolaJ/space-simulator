@@ -2,13 +2,15 @@
 
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
+import { getPilotClass } from '@/sim/pilots';
 import { UNIVERSES } from '@/sim/universe';
 import { listSystems } from '@/world/generate';
 import { CONTROLS } from './controls';
 import { formatDistance, formatSpeed, useHud } from './store';
 
-export function Hud() {
+export function Hud({ pilotName, pilotClass }: { pilotName: string; pilotClass: string }) {
   const h = useHud();
+  const pilot = getPilotClass(pilotClass);
   const mode = h.cruising ? 'CRUISE' : h.cruiseRequested ? 'CRUISE ARMED' : 'FLIGHT';
   const dir = h.targetDir;
 
@@ -23,6 +25,10 @@ export function Hud() {
           <span className={h.status === 'online' ? 'good' : h.status === 'offline' ? 'warn' : 'muted'}>● {h.status}</span>
           {h.status === 'online' && <span className="muted"> · {h.players} in system</span>}
           <span className="muted"> · {h.fps.toFixed(0)} fps</span>
+          <div className="small" style={{ marginTop: 4 }}>
+            <span style={{ color: pilot.color }}>{pilotName}</span>
+            <span className="muted"> · {pilot.title}</span>
+          </div>
         </div>
       </div>
 

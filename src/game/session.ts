@@ -6,6 +6,7 @@ import { lerpVec, slerp } from '@/sim/math';
 import type { PlayerInfo, ServerMessage } from '@/sim/protocol';
 import { getUniverse } from '@/sim/universe';
 import { getSystem } from '@/world/generate';
+import { realmUrl } from '@/lib/config';
 
 // Runs the player's ship. Online, the ship is predicted locally with the same
 // simulation the server runs, then corrected whenever a snapshot arrives by
@@ -49,6 +50,8 @@ export class GameSession {
     readonly name: string,
     readonly color: string,
     readonly blueprint: Blueprint,
+    readonly pilotClass: string,
+    private readonly token: string | null,
     universe: string,
     system: number,
     online: boolean,
@@ -56,7 +59,7 @@ export class GameSession {
     this.universe = universe;
     this.system = system;
     this.env = this.makeEnv(universe, system);
-    this.stats = computeStats(blueprint);
+    this.stats = computeStats(blueprint, pilotClass);
     this.state = spawnState(this.env);
     this.online = online;
     if (!online) this.status = 'offline';
@@ -78,8 +81,7 @@ export class GameSession {
   }
 
   private connect() {
-    const protocol = location.protocol === 'https:' ? 'wss' : 'ws';
-    const ws = new WebSocket(`${protocol}://${location.host}/ws`);
+    const ws = new WebSocket(realmUrl());
     this.ws = ws;
     const giveUp = setTimeout(() => {
       if (this.ws === ws && this.status === 'connecting') this.goOffline('Could not reach the server, flying offline');
@@ -87,7 +89,8 @@ export class GameSession {
     ws.onopen = () => {
       ws.send(JSON.stringify({
         type: 'hello', name: this.name, color: this.color, blueprint: this.blueprint,
-        universe: this.universe, system: this.system,
+        universe: this.universe, system: this.system, pilotClass: this.pilotClass,
+        ...(this.token ? { token: this.token } : {}),
       }));
     };
     ws.onmessage = e => this.receive(JSON.parse(e.data));
@@ -162,7 +165,7 @@ export class GameSession {
   }
 
   private addOther(info: PlayerInfo) {
-    this.others.set(info.id, { info, stats: computeStats(info.blueprint), snaps: [] });
+    this.others.set(info.id, { info, stats: computeStats(info.blueprint, info.pilotClass), snaps: [] });
   }
 
   private reconcile(server: ShipState, ack: number, time: number) {
